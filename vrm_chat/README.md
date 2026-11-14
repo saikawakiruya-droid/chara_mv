@@ -1,0 +1,43 @@
+# vrm_chat
+
+VRM のキャラクターと文字で話すデモ。返事はローカルの LLM、声は VOICEVOX(無ければブラウザの読み上げ)、口パクと瞬きつき。
+
+```
+ブラウザ(three-vrm で VRM を表示)
+  │ 入力した文章
+  ▼
+server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API、:8080)
+          └── /api/tts  ──▶ VOICEVOX エンジン(:50021) … 無ければブラウザの読み上げ
+```
+
+## 使う部品
+
+| 役割 | 部品 | 置き場所 |
+|---|---|---|
+| 表示 | three.js 0.185.0 / @pixiv/three-vrm 3.5.5(CDN から読む) | `public/index.html` |
+| 返事 | llama.cpp b12024(Vulkan 版)+ Qwen2.5 1.5B Instruct(Q4_K_M) | `D:\WorkSpaceclaude_code\local_llm\` |
+| 声 | VOICEVOX エンジン(任意) | 別に起動する |
+| モデル | `VRM1_Constraint_Twist_Sample.vrm`(pixiv Inc.、再配布・改変可) | `public/models/`(git には入れない) |
+
+## 動かし方
+
+1. モデルが無ければ取ってくる: `sh scripts/fetch_sample_model.sh`
+2. ローカルLLMを起動する(別のターミナル): `powershell -File scripts/start_llm.ps1`
+3. VOICEVOX を使うなら、VOICEVOX を起動しておく(声はずんだもん ノーマル = speaker 3)
+4. このフォルダで `npm start` → http://127.0.0.1:8765 を開く
+
+### 設定(環境変数)
+
+| 名前 | 既定 | 内容 |
+|---|---|---|
+| `PORT` | 8765 | この画面のポート |
+| `LLM_URL` | http://127.0.0.1:8080 | llama-server の場所 |
+| `VOICEVOX_URL` | http://127.0.0.1:50021 | VOICEVOX エンジンの場所 |
+| `VOICEVOX_SPEAKER` | 3 | 声の番号 |
+| `SYSTEM_PROMPT` | (シードという女の子) | キャラの設定 |
+
+別の VRM を使うときは `public/models/` に置き、`http://127.0.0.1:8765/?model=models/<ファイル名>.vrm` で開く。
+
+## テスト
+
+`../tests/README.md` を参照。

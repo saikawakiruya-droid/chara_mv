@@ -1,0 +1,13 @@
+{
+  "name": "vrm_chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VRM のキャラと話すデモ(ローカルLLM + VOICEVOX + 口パク)",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

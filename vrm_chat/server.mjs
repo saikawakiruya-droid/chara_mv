@@ -1,0 +1,140 @@
+// VRM 会話デモのサーバー。外部パッケージは使わない(Node 18 以上)。
+// - public/ の画面を配る
+// - POST /api/chat : ローカルLLM(llama.cpp の llama-server、OpenAI 互換 API)に返事を頼む
+// - POST /api/tts  : VOICEVOX エンジンで声を作り、口パク用の audio_query も返す
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+export const DEFAULTS = {
+  port: Number(process.env.PORT || 8765),
+  llmUrl: process.env.LLM_URL || 'http://127.0.0.1:8080',
+  voicevoxUrl: process.env.VOICEVOX_URL || 'http://127.0.0.1:50021',
+  voicevoxSpeaker: Number(process.env.VOICEVOX_SPEAKER || 3),
+  publicDir: path.join(here, 'public'),
+  systemPrompt:
+    process.env.SYSTEM_PROMPT ||
+    'あなたは「シード」という名前の、明るくて親しみやすい女の子のキャラクターです。' +
+      '相手と日本語で楽しくおしゃべりします。返事は話し言葉で、1〜2文の短さにしてください。' +
+      '絵文字や記号、箇条書きは使わないでください。',
+  maxHistory: 12,
+};
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.vrm': 'model/gltf-binary',
+  '.json': 'application/json; charset=utf-8',
+};
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+}
+
+// 画面から来た履歴を、LLM に渡せる形に整える(役割と長さを限る)。
+export function buildLlmMessages(history, systemPrompt, maxHistory) {
+  const cleaned = (Array.isArray(history) ? history : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }))
+    .slice(-maxHistory);
+  return [{ role: 'system', content: systemPrompt }, ...cleaned];
+}
+
+async function handleChat(req, res, cfg) {
+  const body = await readJson(req);
+  const messages = buildLlmMessages(body.messages, cfg.systemPrompt, cfg.maxHistory);
+  if (messages.length < 2) return sendJson(res, 400, { error: 'messages が空です' });
+  let r;
+  try {
+    r = await fetch(`${cfg.llmUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages, max_tokens: 200, temperature: 0.7 }),
+    });
+  } catch {
+    return sendJson(res, 503, {
+      error: `ローカルLLM(${cfg.llmUrl})につながりません。llama-server を起動してください。`,
+    });
+  }
+  if (!r.ok) return sendJson(res, 502, { error: `ローカルLLMがエラーを返しました(HTTP ${r.status})` });
+  const data = await r.json();
+  const reply = (data.choices?.[0]?.message?.content || '').trim();
+  return sendJson(res, 200, { reply });
+}
+
+async function handleTts(req, res, cfg) {
+  const { text } = await readJson(req);
+  if (!text || typeof text !== 'string') return sendJson(res, 400, { error: 'text が空です' });
+  const speaker = cfg.voicevoxSpeaker;
+  try {
+    const q = await fetch(
+      `${cfg.voicevoxUrl}/audio_query?speaker=${speaker}&text=${encodeURIComponent(text.slice(0, 300))}`,
+      { method: 'POST' },
+    );
+    if (!q.ok) throw new Error(`audio_query ${q.status}`);
+    const query = await q.json();
+    const s = await fetch(`${cfg.voicevoxUrl}/synthesis?speaker=${speaker}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(query),
+    });
+    if (!s.ok) throw new Error(`synthesis ${s.status}`);
+    const wav = Buffer.from(await s.arrayBuffer()).toString('base64');
+    return sendJson(res, 200, { engine: 'voicevox', query, wav });
+  } catch {
+    // VOICEVOX が無い。画面側でブラウザの読み上げに切り替える。
+    return sendJson(res, 503, { error: 'VOICEVOX が動いていません' });
+  }
+}
+
+async function serveStatic(req, res, cfg) {
+  const url = new URL(req.url, 'http://localhost');
+  const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  const file = path.normalize(path.join(cfg.publicDir, rel));
+  if (!file.startsWith(cfg.publicDir + path.sep)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  try {
+    const data = await fs.readFile(file);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.end(data);
+  } catch {
+    res.writeHead(404);
+    res.end('not found');
+  }
+}
+
+export function createServer(overrides = {}) {
+  const cfg = { ...DEFAULTS, ...overrides };
+  return http.createServer(async (req, res) => {
+    try {
+      if (req.method === 'POST' && req.url === '/api/chat') return await handleChat(req, res, cfg);
+      if (req.method === 'POST' && req.url === '/api/tts') return await handleTts(req, res, cfg);
+      if (req.method === 'GET') return await serveStatic(req, res, cfg);
+      res.writeHead(405);
+      res.end();
+    } catch (e) {
+      sendJson(res, 500, { error: String(e?.message || e) });
+    }
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = createServer();
+  server.listen(DEFAULTS.port, '127.0.0.1', () => {
+    console.log(`VRM chat: http://127.0.0.1:${DEFAULTS.port}`);
+    console.log(`  LLM: ${DEFAULTS.llmUrl} / VOICEVOX: ${DEFAULTS.voicevoxUrl}`);
+  });
+}

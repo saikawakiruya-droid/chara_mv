@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VRM Chat</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/",
+      "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.5.5/lib/three-vrm.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+  <aside id="panel">
+    <div id="status">モデルを読み込み中…</div>
+    <div id="log"></div>
+    <form id="form">
+      <input id="input" type="text" autocomplete="off" placeholder="話しかける(Enterで送信)">
+      <button id="send" type="submit">送信</button>
+    </form>
+  </aside>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
