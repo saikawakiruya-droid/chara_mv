@@ -1,6 +1,9 @@
-# ローカルLLM(llama.cpp の llama-server)を起動する。
-# 置き場所を変えたときは、環境変数 LLAMA_DIR / LLM_MODEL で指定する。
-$llamaDir = if ($env:LLAMA_DIR) { $env:LLAMA_DIR } else { 'D:\WorkSpaceclaude_code\local_llm\llama-b12024' }
-$model = if ($env:LLM_MODEL) { $env:LLM_MODEL } else { 'D:\WorkSpaceclaude_code\local_llm\models\qwen2.5-1.5b-instruct-q4_k_m.gguf' }
+# Start the local LLM (llama.cpp llama-server) on 127.0.0.1:8080.
+# Keep this file ASCII-only: Windows PowerShell 5.1 misreads UTF-8 without BOM.
+# Override the locations with the LLAMA_DIR / LLM_MODEL environment variables.
+$llamaDir = 'D:\WorkSpaceclaude_code\local_llm\llama-b12024'
+if ($env:LLAMA_DIR) { $llamaDir = $env:LLAMA_DIR }
+$model = 'D:\WorkSpaceclaude_code\local_llm\models\qwen2.5-1.5b-instruct-q4_k_m.gguf'
+if ($env:LLM_MODEL) { $model = $env:LLM_MODEL }
 
 & (Join-Path $llamaDir 'llama-server.exe') -m $model --host 127.0.0.1 --port 8080 -c 4096
