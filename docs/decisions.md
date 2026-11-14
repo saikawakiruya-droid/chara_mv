@@ -1,0 +1,24 @@
+# 決めたこと
+
+## 2026-11-15 デモは個人で触るだけ、まず自作の VRM 会話デモを作る
+
+- 決定: 用途は自分で触るだけ。iMATE を参考にしつつ、OSS の部品を組んで自作する。アバターは VRM(3D)
+- 理由: 自分の VRM を使えて、中身を自由に変えられる。iMATE は決まった3人しか表示できない
+- 代替案: iMATE をそのまま動かす(ダウンロード済み。見本として後で使える)/ 2D の Mesh Avatar Studio
+
+## 2026-11-15 返事は、最初はローカルの小さい LLM(llama.cpp + Qwen2.5 1.5B)
+
+- 決定: llama.cpp(Vulkan 版 b12024)の `llama-server` と `qwen2.5-1.5b-instruct-q4_k_m.gguf` を `D:\WorkSpaceclaude_code\local_llm\` に置く
+- 理由: ユーザーの希望(最初は弱いローカルLLMでよい、速度は気にしない)。Ollama はインストーラーで C ドライブに入るため、書き込みの決まりに合わない。llama.cpp は展開するだけで動き、OpenAI 互換の API を持つ
+- 代替案: Ollama / Claude API(APIキーが未設定)/ もっと大きいモデル(あとで差し替えられる)
+
+## 2026-11-15 検証用の VRM は three-vrm のサンプル
+
+- 決定: `VRM1_Constraint_Twist_Sample.vrm`(pixiv、three-vrm v3.5.5 のサンプル)
+- 理由: VRM 1.0 で、再配布・改変が許可されている。口の形(aa/ih/ou/ee/oh)と瞬きの表情がある
+- モデルはリポジトリに入れず、スクリプトで取ってくる
+
+## 2026-11-15 声は VOICEVOX、無ければブラウザの読み上げ
+
+- 決定: VOICEVOX エンジン(127.0.0.1:50021)が動いていれば使い、音素のタイミングで口パクする。動いていなければブラウザの読み上げ(speechSynthesis)で代わりにしゃべる
+- 理由: VOICEVOX はまだ入っていない。入れなくてもデモが動くようにする

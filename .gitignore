@@ -1,0 +1,5 @@
+node_modules/
+_tmp/
+# 3Dモデルは容量が大きく、配布元から取ってくる(vrm_chat/scripts/fetch_sample_model.sh)
+*.vrm
+*.gguf
