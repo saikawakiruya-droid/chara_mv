@@ -15,7 +15,7 @@ server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API
 | 役割 | 部品 | 置き場所 |
 |---|---|---|
 | 表示 | three.js 0.185.0 / @pixiv/three-vrm 3.5.5(CDN から読む) | `public/index.html` |
-| 返事 | llama.cpp b12024(Vulkan 版)+ Qwen2.5 1.5B Instruct(Q4_K_M) | `D:\WorkSpaceclaude_code\local_llm\` |
+| 返事 | llama.cpp b12024(WSL で Linux 版)+ Qwen2.5 7B Instruct(Q4_K_M、1.5B も可) | `D:\WorkSpaceclaude_code\local_llm\`、WSL の `~/local_llm/` |
 | 声 | VOICEVOX エンジン(任意) | 別に起動する |
 | モデル | `VRM1_Constraint_Twist_Sample.vrm`(pixiv Inc.、再配布・改変可) | `public/models/`(git には入れない) |
 
