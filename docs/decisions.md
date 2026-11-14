@@ -12,6 +12,13 @@
 - 理由: ユーザーの希望(最初は弱いローカルLLMでよい、速度は気にしない)。Ollama はインストーラーで C ドライブに入るため、書き込みの決まりに合わない。llama.cpp は展開するだけで動き、OpenAI 互換の API を持つ
 - 代替案: Ollama / Claude API(APIキーが未設定)/ もっと大きいモデル(あとで差し替えられる)
 
+## 2026-11-15 llama-server は WSL の Ubuntu で動かす(Linux 版、CPU)
+
+- 決定: llama.cpp b12024 の Linux 版(`llama-b12024-bin-ubuntu-x64.tar.gz`、ハッシュ確認済み)を WSL Ubuntu の `~/local_llm/` に置き、`vrm_chat/scripts/start_llm_wsl.sh` で起動する。Windows からは 127.0.0.1:8080 でつながる
+- 理由: Windows 版は、ユーザーが AppLocker で exe を許可したあとも、スマート アプリ コントロール(ポリシー `VerifiedAndReputableDesktop`)が署名のない `llama-server-impl.dll` を止めた。スマート アプリ コントロールはファイルごとに許可できない
+- 代替案: Docker で Ollama / スマート アプリ コントロールを切る(PC 全体の守りが弱くなるので選ばない)
+- 実測: 短い返事で約13秒、少し長い返事で40秒台(CPU のみ。デモなので速度は問わない)
+
 ## 2026-11-15 検証用の VRM は three-vrm のサンプル
 
 - 決定: `VRM1_Constraint_Twist_Sample.vrm`(pixiv、three-vrm v3.5.5 のサンプル)

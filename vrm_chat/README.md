@@ -22,7 +22,11 @@ server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API
 ## 動かし方
 
 1. モデルが無ければ取ってくる: `sh scripts/fetch_sample_model.sh`
-2. ローカルLLMを起動する(別のターミナル): `powershell -File scripts/start_llm.ps1`
+2. ローカルLLMを起動する(別のターミナル。開いたままにする)
+   - **このPCでは WSL で動かす**(スマート アプリ コントロールが、署名のない Windows 版の DLL を止めるため):
+     `wsl -d Ubuntu -- sh "/mnt/c/<chara_mv までのパス>/vrm_chat/scripts/start_llm_wsl.sh"`
+     Linux 版(CPU)は WSL の `~/local_llm/llama-b12024/` に置いてある。モデルは D:\ のものを `/mnt/d/...` で読む
+   - Windows 版が動く PC なら: `powershell -ExecutionPolicy Bypass -File scripts\start_llm.ps1`
 3. VOICEVOX を使うなら、VOICEVOX を起動しておく(声はずんだもん ノーマル = speaker 3)
 4. このフォルダで `npm start` → http://127.0.0.1:8765 を開く
 

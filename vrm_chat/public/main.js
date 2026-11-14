@@ -95,6 +95,9 @@ function animate() {
 }
 animate();
 
+// デバッグ用: 開発者ツールから今の状態を見られるようにする
+window.__vrmChat = { get vrm() { return vrm; }, get speech() { return speech; } };
+
 // ---------- しゃべる ----------
 let audioCtx = null;
 
