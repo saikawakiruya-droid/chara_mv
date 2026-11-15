@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createServer, buildLlmMessages, cleanReply } from '../../vrm_chat/server.mjs';
+import { createServer, buildLlmMessages, cleanReply, parseEmotion, guessEmotion } from '../../vrm_chat/server.mjs';
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
@@ -44,9 +44,10 @@ test('/api/chat: ローカルLLMに渡して、返事の前後の空白を取っ
   try {
     const r = await post(base, '/api/chat', { messages: [{ role: 'user', content: 'やあ' }] });
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), { reply: 'こんにちは!' });
+    assert.deepEqual(await r.json(), { reply: 'こんにちは!', emotion: 'happy' }); // タグが無いので「!」から推測
     assert.equal(llm.received[0].url, '/v1/chat/completions');
-    assert.equal(llm.received[0].body.messages[0].content, 'SYS');
+    assert.ok(llm.received[0].body.messages[0].content.startsWith('SYS'));
+    assert.match(llm.received[0].body.messages[0].content, /\[happy\]/); // 気持ちのタグの指示が足される
   } finally {
     app.close();
     llm.close();
@@ -95,4 +96,20 @@ test('cleanReply はかなを含まない文(中国語など)を落とす', () =
   assert.equal(cleanReply('  うん、元気だよ。  '), 'うん、元気だよ。');
   assert.equal(cleanReply('你好'), '你好');
   assert.equal(cleanReply(''), '');
+});
+
+test('parseEmotion はタグを取り出して本文から消す', () => {
+  assert.deepEqual(parseEmotion('[happy]やったー、うれしい!'), { emotion: 'happy', text: 'やったー、うれしい!' });
+  assert.deepEqual(parseEmotion(' [Surprised] えっ、ほんとに?'), { emotion: 'surprised', text: 'えっ、ほんとに?' });
+  assert.deepEqual(parseEmotion('［sad］そっか…'), { emotion: 'sad', text: 'そっか…' });
+  assert.equal(parseEmotion('[unknown]ふつうだよ。').text, 'ふつうだよ。');
+  assert.equal(parseEmotion('[unknown]ふつうだよ。').emotion, 'neutral');
+});
+
+test('guessEmotion はタグが無いときに文から推測する', () => {
+  assert.equal(guessEmotion('えっ、まさか!'), 'surprised');
+  assert.equal(guessEmotion('それは残念だね。'), 'sad');
+  assert.equal(guessEmotion('今日はのんびりしたいな。'), 'relaxed');
+  assert.equal(guessEmotion('楽しかった!'), 'happy');
+  assert.equal(guessEmotion('そうなんだ。'), 'neutral');
 });

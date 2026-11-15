@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { timelineFromAudioQuery, timelineFromText, mouthAt, MOUTH_EXPRESSIONS } from './lib/lipsync.js';
+import { computePose, moodWeight, gestureFor, idleDone, BONES, MOOD_EXPRESSIONS, IDLE_ACTIONS } from './lib/motion.js';
 
 const MODEL_URL = new URLSearchParams(location.search).get('model') || 'models/VRM1_Constraint_Twist_Sample.vrm';
 
@@ -16,9 +17,9 @@ stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeef1f6);
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 1.35, 1.6);
+camera.position.set(0, 1.25, 2.6); // 腰から上が入り、手の動きも見える
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.3, 0);
+controls.target.set(0, 1.15, 0);
 controls.update();
 
 const light = new THREE.DirectionalLight(0xffffff, Math.PI);
@@ -43,51 +44,81 @@ loader.load(
     VRMUtils.rotateVRM0(vrm); // VRM 0.x のモデルは向きが逆なので直す(1.0 では何もしない)
     vrm.scene.traverse((o) => { o.frustumCulled = false; });
     scene.add(vrm.scene);
+    if (vrm.lookAt) vrm.lookAt.target = camera; // 目線はカメラを追う
     setStatus('準備OK。話しかけてください。');
   },
   undefined,
   (err) => setStatus(`モデルを読み込めませんでした: ${err.message || err}`),
 );
 
-// ---------- 待機中の動き(腕を下ろす・呼吸・瞬き)と口パク ----------
+// ---------- 体の動き・表情・瞬き・口パク ----------
 let speech = null; // { timeline, startTime(秒, clock 基準) }
 let nextBlink = 2;
 let blinkT = -1;
 const clock = new THREE.Clock();
 
-function setBone(name, x, y, z) {
-  const bone = vrm.humanoid.getNormalizedBoneNode(name);
-  if (bone) bone.rotation.set(x, y, z);
-}
+// 動きの状態。時刻はすべて clock.elapsedTime 基準
+const act = {
+  mood: 'neutral', moodStart: 0, quietFrom: 0,
+  thinking: false,
+  gesture: null, gestureStart: 0,
+  idle: null, idleStart: 0, nextIdle: 4,
+};
+const current = {}; // 骨ごとの今の角度(目標へなめらかに近づける)
+
+function setMood(mood) { act.mood = mood; act.moodStart = act.quietFrom = clock.elapsedTime; }
+function setGesture(g) { if (g) { act.gesture = g; act.gestureStart = clock.elapsedTime; } }
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = clock.getDelta();
+  const dt = Math.min(clock.getDelta(), 0.1);
   const t = clock.elapsedTime;
   if (vrm) {
-    const breath = Math.sin(t * 1.6) * 0.02;
-    setBone('leftUpperArm', 0, 0, -1.2 + breath);
-    setBone('rightUpperArm', 0, 0, 1.2 - breath);
-    setBone('leftLowerArm', 0, 0, -0.15);
-    setBone('rightLowerArm', 0, 0, 0.15);
-    setBone('spine', breath * 0.5, 0, 0);
-    setBone('head', Math.sin(t * 0.7) * 0.03, Math.sin(t * 0.5) * 0.06, 0);
+    const talking = !!speech;
 
-    // 瞬き
+    // 待機中は、ときどき小さな動きを入れる
+    if (!talking && !act.thinking && !act.idle && t > act.nextIdle) {
+      act.idle = IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)];
+      act.idleStart = t;
+    }
+    if (act.idle && idleDone(t - act.idleStart)) { act.idle = null; act.nextIdle = t + 4 + Math.random() * 5; }
+
+    const moodAge = t - act.moodStart;
+    const moodW = act.mood === 'neutral' ? 0 : moodWeight(moodAge, talking, t - act.quietFrom);
+    const { bones, bodyY } = computePose({
+      t, mood: act.mood, moodAge, moodW, talking, thinking: act.thinking,
+      gesture: act.gesture, gestureAge: t - act.gestureStart,
+      idle: act.idle, idleAge: t - act.idleStart,
+    });
+    const k = 1 - Math.exp(-dt * 12);
+    for (const name of BONES) {
+      const bone = vrm.humanoid.getNormalizedBoneNode(name);
+      if (!bone) continue;
+      const cur = (current[name] ||= [...bones[name]]);
+      for (let i = 0; i < 3; i++) cur[i] += (bones[name][i] - cur[i]) * k;
+      bone.rotation.set(cur[0], cur[1], cur[2]);
+    }
+    vrm.scene.position.y += (bodyY - vrm.scene.position.y) * k;
+
+    // 表情
     const em = vrm.expressionManager;
+    for (const e of MOOD_EXPRESSIONS) em.setValue(e, e === act.mood ? moodW : 0);
+
+    // 瞬き(笑顔などが強いときは控えめに)
     if (blinkT < 0 && t > nextBlink) blinkT = 0;
+    let blink = 0;
     if (blinkT >= 0) {
       blinkT += dt;
-      const v = blinkT < 0.08 ? blinkT / 0.08 : Math.max(0, 1 - (blinkT - 0.08) / 0.1);
-      em.setValue('blink', v);
+      blink = blinkT < 0.08 ? blinkT / 0.08 : Math.max(0, 1 - (blinkT - 0.08) / 0.1);
       if (blinkT > 0.18) { blinkT = -1; nextBlink = t + 2 + Math.random() * 3; }
     }
+    em.setValue('blink', blink * (1 - moodW * 0.6));
 
-    // 口パク
+    // 口パク(表情が強いときは口の動きを少し弱める)
     for (const e of MOUTH_EXPRESSIONS) em.setValue(e, 0);
     if (speech) {
       const m = mouthAt(speech.timeline, t - speech.startTime);
-      if (m) em.setValue(m.expression, m.weight * 0.8);
+      if (m) em.setValue(m.expression, m.weight * 0.8 * (1 - moodW * 0.3));
     }
     vrm.update(dt);
   }
@@ -96,7 +127,7 @@ function animate() {
 animate();
 
 // デバッグ用: 開発者ツールから今の状態を見られるようにする
-window.__vrmChat = { get vrm() { return vrm; }, get speech() { return speech; } };
+window.__vrmChat = { get vrm() { return vrm; }, get speech() { return speech; }, act, setMood, setGesture };
 
 // ---------- しゃべる ----------
 let audioCtx = null;
@@ -168,6 +199,7 @@ form.addEventListener('submit', async (ev) => {
   addMsg('user', text);
   history.push({ role: 'user', content: text });
   setStatus('考え中…');
+  act.thinking = true;
   try {
     const r = await fetch('/api/chat', {
       method: 'POST',
@@ -176,16 +208,22 @@ form.addEventListener('submit', async (ev) => {
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-    history.push({ role: 'assistant', content: data.reply });
+    // 履歴にはタグ付きで残す(LLM が次もタグを付けやすくなる)
+    history.push({ role: 'assistant', content: `[${data.emotion || 'neutral'}]${data.reply}` });
     addMsg('assistant', data.reply);
+    act.thinking = false;
+    setMood(data.emotion || 'neutral');
+    setGesture(gestureFor(data.reply));
     setStatus('しゃべっています…');
     await speak(data.reply);
+    act.quietFrom = clock.elapsedTime; // しゃべり終わってから数秒は表情を保つ
     setStatus('準備OK。');
   } catch (e) {
     history.pop();
     addMsg('error', String(e.message || e));
     setStatus('エラーが出ました。');
   } finally {
+    act.thinking = false;
     sendBtn.disabled = false;
     input.focus();
   }

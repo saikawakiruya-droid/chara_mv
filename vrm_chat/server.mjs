@@ -54,6 +54,30 @@ export function buildLlmMessages(history, systemPrompt, maxHistory) {
   return [{ role: 'system', content: systemPrompt }, ...cleaned];
 }
 
+// 表情のために、返事の先頭に気持ちのタグを付けてもらう(キャラ設定とは別に必ず足す)。
+export const EMOTIONS = ['happy', 'sad', 'angry', 'surprised', 'relaxed', 'neutral'];
+export const EMOTION_INSTRUCTION =
+  '返事の先頭には、そのときの気持ちを [happy] [sad] [angry] [surprised] [relaxed] [neutral] のどれか1つ付けます。' +
+  '例: [happy]やったー、うれしい! / [surprised]えっ、ほんとに?';
+
+// タグが無いときに、文の中身から気持ちを推測する。
+export function guessEmotion(text) {
+  if (/えっ|ええ[!！?？]|びっくり|まさか|ほんとに[?？]|うそ[!！?？]/.test(text)) return 'surprised';
+  if (/悲し|かなし|さみし|寂し|残念|ざんねん|つらい|しょんぼり/.test(text)) return 'sad';
+  if (/怒|むかっ|ムカ|ひどい|ゆるさ|許さ/.test(text)) return 'angry';
+  if (/のんびり|ほっと|ゆっくり|落ち着|おちつ|ぽかぽか/.test(text)) return 'relaxed';
+  if (/うれし|嬉し|楽し|たのし|やった|大好き|わーい|[!！]/.test(text)) return 'happy';
+  return 'neutral';
+}
+
+// 返事から気持ちのタグを取り出し、本文からはタグを消す。
+export function parseEmotion(text) {
+  const raw = text || '';
+  const m = raw.match(/[\[［]\s*(happy|sad|angry|surprised|relaxed|neutral)\s*[\]］]/i);
+  const body = raw.replace(/[\[［]\s*[a-z]+\s*[\]］]/gi, '').trim();
+  return { emotion: m ? m[1].toLowerCase() : guessEmotion(body), text: body };
+}
+
 // 小さいモデルは中国語などを混ぜることがある。かなを1文字も含まない文を落とす。
 // 全部落ちたときは元の文を返す(何も言わないよりはよい)。
 export function cleanReply(text) {
@@ -65,7 +89,7 @@ export function cleanReply(text) {
 
 async function handleChat(req, res, cfg) {
   const body = await readJson(req);
-  const messages = buildLlmMessages(body.messages, cfg.systemPrompt, cfg.maxHistory);
+  const messages = buildLlmMessages(body.messages, `${cfg.systemPrompt}${EMOTION_INSTRUCTION}`, cfg.maxHistory);
   if (messages.length < 2) return sendJson(res, 400, { error: 'messages が空です' });
   let r;
   try {
@@ -81,8 +105,8 @@ async function handleChat(req, res, cfg) {
   }
   if (!r.ok) return sendJson(res, 502, { error: `ローカルLLMがエラーを返しました(HTTP ${r.status})` });
   const data = await r.json();
-  const reply = cleanReply(data.choices?.[0]?.message?.content);
-  return sendJson(res, 200, { reply });
+  const { emotion, text } = parseEmotion(data.choices?.[0]?.message?.content);
+  return sendJson(res, 200, { reply: cleanReply(text), emotion });
 }
 
 async function handleTts(req, res, cfg) {
