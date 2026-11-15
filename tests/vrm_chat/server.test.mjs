@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createServer, buildLlmMessages } from '../../vrm_chat/server.mjs';
+import { createServer, buildLlmMessages, cleanReply } from '../../vrm_chat/server.mjs';
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
@@ -88,4 +88,11 @@ test('画面のファイルを配り、public の外は読ませない', async (
   } finally {
     app.close();
   }
+});
+
+test('cleanReply はかなを含まない文(中国語など)を落とす', () => {
+  assert.equal(cleanReply('こんにちは！わたしの好きな食べ物はいちごのタルトです！应收账：）'), 'こんにちは！わたしの好きな食べ物はいちごのタルトです！');
+  assert.equal(cleanReply('  うん、元気だよ。  '), 'うん、元気だよ。');
+  assert.equal(cleanReply('你好'), '你好');
+  assert.equal(cleanReply(''), '');
 });

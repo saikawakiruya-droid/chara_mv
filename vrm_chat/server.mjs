@@ -54,6 +54,15 @@ export function buildLlmMessages(history, systemPrompt, maxHistory) {
   return [{ role: 'system', content: systemPrompt }, ...cleaned];
 }
 
+// 小さいモデルは中国語などを混ぜることがある。かなを1文字も含まない文を落とす。
+// 全部落ちたときは元の文を返す(何も言わないよりはよい)。
+export function cleanReply(text) {
+  const t = (text || '').trim();
+  const sentences = t.match(/[^。！？!?\n]+[。！？!?]*/g) || [];
+  const kept = sentences.filter((s) => /[぀-ヿ]/.test(s)).join('').trim();
+  return kept || t;
+}
+
 async function handleChat(req, res, cfg) {
   const body = await readJson(req);
   const messages = buildLlmMessages(body.messages, cfg.systemPrompt, cfg.maxHistory);
@@ -72,7 +81,7 @@ async function handleChat(req, res, cfg) {
   }
   if (!r.ok) return sendJson(res, 502, { error: `ローカルLLMがエラーを返しました(HTTP ${r.status})` });
   const data = await r.json();
-  const reply = (data.choices?.[0]?.message?.content || '').trim();
+  const reply = cleanReply(data.choices?.[0]?.message?.content);
   return sendJson(res, 200, { reply });
 }
 
