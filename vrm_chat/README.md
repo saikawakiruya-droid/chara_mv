@@ -49,6 +49,10 @@ server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API
 - LLM に返事の先頭へ気持ちのタグ(`[happy]` など)を付けてもらい、サーバーが取り出して `emotion` として返す(`server.mjs` の `parseEmotion`)。タグが無いときは文から推測する
 - 体の動きは `public/lib/motion.js` の `computePose` で、時刻と状態(気持ち・しゃべっているか・考え中・ジェスチャー・待機中の動き)から骨の角度を計算する。キーフレームのアニメーションは使っていない
 
+### 背景
+
+背景の壁紙は `public/lib/background.js` が canvas に描く(画像ファイルなし)。既定は部屋(花柄の壁紙・窓・額縁・観葉植物)。`?bg=sky` で空と丘になる。
+
 別の VRM を使うときは `public/models/` に置き、`http://127.0.0.1:8765/?model=models/<ファイル名>.vrm` で開く。
 
 ## テスト

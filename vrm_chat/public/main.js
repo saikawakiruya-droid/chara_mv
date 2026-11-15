@@ -3,9 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { timelineFromAudioQuery, timelineFromText, mouthAt, MOUTH_EXPRESSIONS } from './lib/lipsync.js';
+import { drawBackground, THEMES } from './lib/background.js';
 import { computePose, moodWeight, gestureFor, idleDone, BONES, MOOD_EXPRESSIONS, IDLE_ACTIONS } from './lib/motion.js';
 
-const MODEL_URL = new URLSearchParams(location.search).get('model') || 'models/VRM1_Constraint_Twist_Sample.vrm';
+const params = new URLSearchParams(location.search);
+const MODEL_URL = params.get('model') || 'models/VRM1_Constraint_Twist_Sample.vrm';
+const BG_THEME = THEMES.includes(params.get('bg')) ? params.get('bg') : 'room'; // ?bg=sky で空
 
 // ---------- 3D の表示 ----------
 const stage = document.getElementById('stage');
@@ -15,7 +18,19 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xeef1f6);
+// 背景の壁紙(canvas に描いて、画面いっぱいに貼る)
+const bgCanvas = document.createElement('canvas');
+const bgTexture = new THREE.CanvasTexture(bgCanvas);
+bgTexture.colorSpace = THREE.SRGBColorSpace;
+scene.background = bgTexture;
+function paintBackground() {
+  const scale = Math.min(window.devicePixelRatio, 2);
+  bgCanvas.width = Math.round(window.innerWidth * scale);
+  bgCanvas.height = Math.round(window.innerHeight * scale);
+  drawBackground(bgCanvas.getContext('2d'), bgCanvas.width, bgCanvas.height, BG_THEME);
+  bgTexture.needsUpdate = true;
+}
+paintBackground();
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
 camera.position.set(0, 1.25, 2.6); // 腰から上が入り、手の動きも見える
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -30,6 +45,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  paintBackground();
 });
 
 let vrm = null;
