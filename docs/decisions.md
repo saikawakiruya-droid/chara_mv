@@ -37,3 +37,9 @@
 
 - 決定: VOICEVOX エンジン(127.0.0.1:50021)が動いていれば使い、音素のタイミングで口パクする。動いていなければブラウザの読み上げ(speechSynthesis)で代わりにしゃべる
 - 理由: VOICEVOX はまだ入っていない。入れなくてもデモが動くようにする
+
+## 2026-11-15 VOICEVOX は WSL の Ubuntu で動かす(Linux CPU 版)
+
+- 決定: VOICEVOX エンジン 0.26.1 の Linux CPU 版を WSL の `~/local_tts/` に展開し、`start_voicevox_wsl.sh` で起動する。Windows からは 127.0.0.1:50021
+- 理由: Windows の tar ではアーカイブ内のシンボリックリンクを作れない。llama-server と同じく WSL にそろえる。展開はユーザーが自分で実行(Claude Code の自動許可判定で止められたため)
+- 代替案: Docker の公式イメージ / Windows 版 VOICEVOX(スマート アプリ コントロールに止められるおそれ)

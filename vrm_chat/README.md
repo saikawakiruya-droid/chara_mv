@@ -16,7 +16,7 @@ server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API
 |---|---|---|
 | 表示 | three.js 0.185.0 / @pixiv/three-vrm 3.5.5(CDN から読む) | `public/index.html` |
 | 返事 | llama.cpp b12024(WSL で Linux 版)+ Qwen2.5 7B Instruct(Q4_K_M、1.5B も可) | `D:\WorkSpaceclaude_code\local_llm\`、WSL の `~/local_llm/` |
-| 声 | VOICEVOX エンジン(任意) | 別に起動する |
+| 声 | VOICEVOX エンジン 0.26.1(Linux CPU 版、任意) | WSL の `~/local_tts/` |
 | モデル | `VRM1_Constraint_Twist_Sample.vrm`(pixiv Inc.、再配布・改変可) | `public/models/`(git には入れない) |
 
 ## 動かし方
@@ -27,7 +27,9 @@ server.mjs ── /api/chat ──▶ llama-server(llama.cpp、OpenAI 互換 API
      `wsl -d Ubuntu -- sh "/mnt/c/<chara_mv までのパス>/vrm_chat/scripts/start_llm_wsl.sh"`
      Linux 版(CPU)は WSL の `~/local_llm/llama-b12024/` に置いてある。モデルは D:\ のものを `/mnt/d/...` で読む
    - Windows 版が動く PC なら: `powershell -ExecutionPolicy Bypass -File scripts\start_llm.ps1`
-3. VOICEVOX を使うなら、VOICEVOX を起動しておく(声はずんだもん ノーマル = speaker 3)
+3. VOICEVOX を使うなら、起動しておく(声はずんだもん ノーマル = speaker 3。別のターミナルで開いたままにする)
+   - 初回だけ入れる: `wsl -d Ubuntu -- sh "/mnt/c/<chara_mv までのパス>/vrm_chat/scripts/install_voicevox_wsl.sh"`(sudo のパスワードを聞かれる)
+   - 起動: `wsl -d Ubuntu -- sh "/mnt/c/<chara_mv までのパス>/vrm_chat/scripts/start_voicevox_wsl.sh"`
 4. このフォルダで `npm start` → http://127.0.0.1:8765 を開く
 
 ### 設定(環境変数)
